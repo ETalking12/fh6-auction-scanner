@@ -1,5 +1,5 @@
 {
-  "current_season": "Summer",
+  "current_season": "Autumn",
   "series_number": "Series 7: Next Update",
   "series_rewards": "80 PTS: Новинка, 160 PTS: Награда",
   "series_rewards_80pts": {
@@ -12,16 +12,16 @@
   },
   "cars_20pts": [
     {
-      "name": "Машина Лета 7",
+      "name": "Машина Осени 7",
       "est_value": "цены нет"
     }
   ],
   "cars_40pts": [
     {
-      "name": "Машина Лета 7 (40pt)",
+      "name": "Машина Осени 7 (40pt)",
       "est_value": "цены нет"
     }
   ],
-  "trading_advice": "Лето 7-й серии.",
-  "last_updated": "2026-11-05 21:11:47"
+  "trading_advice": "Осень 7-й серии.",
+  "last_updated": "2026-11-12 21:33:43"
 }
