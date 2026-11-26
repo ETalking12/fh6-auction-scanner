@@ -1,5 +1,5 @@
 {
-  "current_season": "Winter",
+  "current_season": "Spring",
   "series_number": "Series 7: Next Update",
   "series_rewards": "80 PTS: Новинка, 160 PTS: Награда",
   "series_rewards_80pts": {
@@ -12,16 +12,16 @@
   },
   "cars_20pts": [
     {
-      "name": "Машина Зимы 7",
+      "name": "Машина Весны 7",
       "est_value": "цены нет"
     }
   ],
   "cars_40pts": [
     {
-      "name": "Машина Зимы 7 (40pt)",
+      "name": "Машина Весны 7 (40pt)",
       "est_value": "цены нет"
     }
   ],
-  "trading_advice": "Зима 7-й серии.",
-  "last_updated": "2026-11-19 22:23:38"
+  "trading_advice": "Весна 7-й серии.",
+  "last_updated": "2026-11-26 23:13:42"
 }
