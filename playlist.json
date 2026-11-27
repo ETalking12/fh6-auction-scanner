@@ -1,27 +1,27 @@
 {
   "current_season": "Spring",
-  "series_number": "Series 7: Next Update",
-  "series_rewards": "80 PTS: Новинка, 160 PTS: Награда",
+  "series_number": "Series 7",
+  "series_rewards": "Honda S660 Alpha and Honda N600",
   "series_rewards_80pts": {
-    "name": "2025 BMW M4 CS",
-    "est_value": "15 000 000 CR"
+    "name": "",
+    "est_value": "цены нет"
   },
   "series_rewards_160pts": {
-    "name": "2015 Koenigsegg One:1",
-    "est_value": "20 000 000 CR"
+    "name": "",
+    "est_value": "цены нет"
   },
   "cars_20pts": [
     {
-      "name": "Машина Весны 7",
+      "name": "1966 Hillman Imp",
       "est_value": "цены нет"
     }
   ],
   "cars_40pts": [
     {
-      "name": "Машина Весны 7 (40pt)",
+      "name": "1974 Toyota Corolla",
       "est_value": "цены нет"
     }
   ],
-  "trading_advice": "Весна 7-й серии.",
-  "last_updated": "2026-11-26 23:13:42"
+  "trading_advice": "Весной Series 7 за 15 очков сезона дают 1966 Hillman Imp, а за прохождение сезонных чемпионатов — 1974 Toyota Corolla; забирайте их до конца недели, пока предложение на аукционе ограничено.",
+  "last_updated": "2026-11-27 10:33:11"
 }
