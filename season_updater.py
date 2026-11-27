@@ -1,4 +1,5 @@
 import os
+import re
 import json
 import datetime
 import requests
@@ -99,6 +100,34 @@ def step_1_collect_search_data(ctx: dict) -> str:
     return "\n\n".join(collected)
 
 
+def normalize_series_reward_fields(parsed: dict) -> dict:
+    """Заполняет series_rewards_80pts.name и series_rewards_160pts.name из series_rewards, если они пустые."""
+    for key in ("series_rewards_80pts", "series_rewards_160pts"):
+        if not isinstance(parsed.get(key), dict):
+            parsed[key] = {"name": "", "est_value": "цены нет"}
+        elif "est_value" not in parsed[key] or not parsed[key]["est_value"]:
+            parsed[key]["est_value"] = "цены нет"
+
+    r1 = str(parsed["series_rewards_80pts"].get("name") or "").strip()
+    r2 = str(parsed["series_rewards_160pts"].get("name") or "").strip()
+    raw_series = str(parsed.get("series_rewards") or "").strip()
+
+    if raw_series and (not r1 or not r2):
+        parts = [p.strip() for p in re.split(r"\s*(?:\band\b|,|/|\+|;)\s*", raw_series, flags=re.IGNORECASE) if p.strip()]
+        cleaned = []
+        for p in parts:
+            item = re.sub(r"^\s*\d+\s*pts?\s*[:\-–—]?\s*", "", p, flags=re.IGNORECASE).strip()
+            if item:
+                cleaned.append(item)
+
+        if not r1 and len(cleaned) >= 1:
+            parsed["series_rewards_80pts"]["name"] = cleaned[0]
+        if not r2 and len(cleaned) >= 2:
+            parsed["series_rewards_160pts"]["name"] = cleaned[1]
+
+    return parsed
+
+
 def step_2_parse_with_deepseek(ctx: dict, search_text: str) -> dict | None:
     """ЭТАП 2: Формирование итогового JSON через DeepSeek на основе найденных данных."""
     if not DEEPSEEK_API_KEY:
@@ -170,7 +199,7 @@ Rules:
         parsed = json.loads(raw_content.strip())
         if isinstance(parsed, dict):
             parsed["current_season"] = ctx["season_name"]
-            return parsed
+            return normalize_series_reward_fields(parsed)
     except Exception as e:
         print(f"[ЭТАП 2] Ошибка разбора ответа DeepSeek: {e}")
 
