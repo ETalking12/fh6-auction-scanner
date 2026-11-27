@@ -1,17 +1,31 @@
 {
   "current_season": "Spring",
   "series_number": "Series 7",
-  "series_rewards": "2016 Honda S660 Alpha (Series Reward, 60 PTS); 1970 Honda N600 (Series Rewards, 120 PTS)",
+  "series_rewards": "2017 Mercedes-AMG GT R and 2017 Saleen S7 LM",
   "series_rewards_80pts": {
-    "name": "2016 Honda S660 Alpha",
+    "name": "2017 Mercedes-AMG GT R",
     "est_value": "цены нет"
   },
   "series_rewards_160pts": {
-    "name": "1970 Honda N600",
+    "name": "2017 Saleen S7 LM",
     "est_value": "цены нет"
   },
-  "cars_20pts": [],
-  "cars_40pts": [],
-  "trading_advice": "Весной Series 7 выполняйте сезонные задания и копите очки: за 60 PTS дают Honda S660 Alpha, за 120 PTS — Honda N600. Следите за аукционом после открытия наград — редкие Honda могут быстро вырасти в цене.",
-  "last_updated": "2026-11-27 10:40:14"
+  "cars_20pts": [
+    {
+      "name": "1996 Toyota Starlet Glanza V",
+      "est_value": "цены нет"
+    }
+  ],
+  "cars_40pts": [
+    {
+      "name": "1966 Hillman Imp",
+      "est_value": "цены нет"
+    },
+    {
+      "name": "1974 Toyota Corolla",
+      "est_value": "цены нет"
+    }
+  ],
+  "trading_advice": "Весной Series 7 следите за наградными авто Mercedes-AMG GT R и Saleen S7 LM: держите их до окончания серии, пока предложение на аукционе не сократится, и не переплачивайте за Starlet Glanza V в первую неделю.",
+  "last_updated": "2026-11-27 10:47:30"
 }
