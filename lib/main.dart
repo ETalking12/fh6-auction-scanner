@@ -860,7 +860,7 @@ class _ScannerTabState extends State<ScannerTab> {
           final recognizedText = await _textRecognizer.processImage(inputImage);
           if (!mounted) break;
 
-          final allLines = >[];
+          final allLines = [];
           for (final block in recognizedText.blocks) {
             for (final line in block.lines) {
               final text = line.text.trim();
@@ -888,8 +888,8 @@ class _ScannerTabState extends State<ScannerTab> {
           allLines.sort(
               (a, b) => (a['top'] as double).compareTo(b['top'] as double));
 
-          final cards = <List>>[];
-          var currentCard = >[];
+          final cards = <List>[];
+          var currentCard = [];
           double? lastBottom;
 
           for (final line in allLines) {
@@ -911,7 +911,7 @@ class _ScannerTabState extends State<ScannerTab> {
 
           for (final card in cards) {
             final nameParts = <String>[];
-            final priceEntries = >[];
+            final priceEntries = [];
             double cardTop = card.first['top'] as double;
 
             for (final line in card) {
