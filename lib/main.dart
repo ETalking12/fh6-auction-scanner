@@ -722,7 +722,6 @@ class _ScannerTabState extends State<ScannerTab> {
   }
 
   bool _isPlausibleAuctionPrice(int val) {
-    // Отсекаем мелкие обрывки вроде 20000, годы и нереалистичные значения
     return val >= 50000 && val <= 40000000;
   }
 
@@ -789,14 +788,12 @@ class _ScannerTabState extends State<ScannerTab> {
     });
   }
 
-  /// Извлекает суммы кредитов из строки (включая числа с пробелами/запятыми: "8 181 000", "20 000 000")
   List<int> _extractPricesFromLine(String rawLine) {
     final matches =
         RegExp(r'\d[\d\s,.\u00A0]{2,}\d|\d{5,8}').allMatches(rawLine);
     final prices = <int>[];
     for (final m in matches) {
       final token = m.group(0) ?? "";
-      // Игнорируем строки с датами или чисто 4-значные годы без разделителей тысяч
       final hasThousandsSep =
           token.contains(' ') || token.contains(',') || token.contains('\u00A0');
       final digitsOnly = token.replaceAll(RegExp(r'[^0-9]'), '');
@@ -891,7 +888,6 @@ class _ScannerTabState extends State<ScannerTab> {
           allLines.sort(
               (a, b) => (a['top'] as double).compareTo(b['top'] as double));
 
-          // Группируем строки в карточки лотов по вертикальному зазору между строками
           final cards = <List>>[];
           var currentCard = >[];
           double? lastBottom;
@@ -931,7 +927,6 @@ class _ScannerTabState extends State<ScannerTab> {
                 for (final p in linePrices) {
                   priceEntries.add({'value': p, 'left': left});
                 }
-                // Убираем из текста названия явные числа-цены, оставляя марку/модель/год
                 final withoutPrices = text
                     .replaceAll(RegExp(r'\d[\d\s,.\u00A0]{2,}\d|\d{5,8}'), '')
                     .replaceAll(RegExp(r'\bCR\b', caseSensitive: false), '')
@@ -942,7 +937,6 @@ class _ScannerTabState extends State<ScannerTab> {
                   nameParts.add(withoutPrices);
                 }
               } else {
-                // Отсекаем класс авто вроде "R 927" и одиночные цифры
                 if (!RegExp(r'^[RSEDCBAX]\s*\d{2,3}$', caseSensitive: false)
                         .hasMatch(text) &&
                     !RegExp(r'^\d{1,3}$').hasMatch(text)) {
@@ -953,7 +947,6 @@ class _ScannerTabState extends State<ScannerTab> {
 
             if (priceEntries.isEmpty) continue;
 
-            // В карточке лота левая цена — текущая ставка, самая правая — мгновенный выкуп
             priceEntries.sort(
                 (a, b) => (a['left'] as double).compareTo(b['left'] as double));
 
@@ -988,7 +981,6 @@ class _ScannerTabState extends State<ScannerTab> {
             continue;
           }
 
-          // Обновляем статистику сессии только по валидным ценам выкупа
           bool addedToStats = false;
           for (final c in candidates) {
             if (_isPlausibleAuctionPrice(c.buyoutPrice) &&
@@ -1012,7 +1004,6 @@ class _ScannerTabState extends State<ScannerTab> {
           final int alertThreshold =
               (baselineMarket * (1 - _desiredDiscount)).round();
 
-          // Выбираем лучший лот: приоритет у лота со снайп-ценой и названием, иначе первый верхний лот
           _ScannerLotCandidate chosen = candidates.first;
           for (final c in candidates) {
             if (c.buyoutPrice <= alertThreshold &&
@@ -1029,8 +1020,8 @@ class _ScannerTabState extends State<ScannerTab> {
             _snipeConfirmStreak = 0;
           }
 
-          // Подтверждаем сигнал снайпа минимум на 2 кадрах подряд для защиты от ложных срабатываний
-          final bool confirmedSnipe = isCandidateSnipe && _snipeConfirmStreak >= 2;
+          final bool confirmedSnipe =
+              isCandidateSnipe && _snipeConfirmStreak >= 2;
 
           if (mounted) {
             setState(() {
