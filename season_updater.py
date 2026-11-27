@@ -1,95 +1,198 @@
 import os
 import json
 import datetime
+import requests
 
-# Полное расписание серий и недель
-# Каждая серия длится ровно 4 недели (Лето -> Осень -> Зима -> Весна)
-GAME_SCHEDULE = {
-    6: { # Series 6: Horizon Meets
-        "name": "Series 6: Horizon Meets",
-        "series_rewards": "80 PTS: BMW M4 CS, 160 PTS: Koenigsegg One:1",
-        "weeks": {
-            1: {
-                "season": "Summer", 
-                "cars_20pts": [{"name": "2000 Honda Prelude Type SH", "est_value": "15 000 000 CR"}], 
-                "cars_40pts": [{"name": "1974 Toyota Corolla SR5", "est_value": "8 000 000 CR"}], 
-                "advice": "Летний сезон Series 6: выставляйте редкие награды в первые дни по верху рынка."
-            },
-            2: {
-                "season": "Autumn", 
-                "cars_20pts": [{"name": "2018 DeBerti Ford Mustang GT", "est_value": "12 000 000 CR"}], 
-                "cars_40pts": [{"name": "2010 Nissan 370Z", "est_value": "6 000 000 CR"}], 
-                "advice": "Осенний сезон Series 6: скупайте ликвидные лоты по низу рынка."
-            },
-            3: {
-                "season": "Winter", 
-                "cars_20pts": [{"name": "2004 Saleen S7", "est_value": "12 000 000 CR"}], 
-                "cars_40pts": [{"name": "1986 Audi #2 Audi Sport quattro S1", "est_value": "10 000 000 CR"}], 
-                "advice": "Зимний сезон Series 6: пик спроса на раллийные и эксклюзивные авто."
-            },
-            4: {
-                "season": "Spring", 
-                "cars_20pts": [{"name": "Машина Весны 6", "est_value": "цены нет"}], 
-                "cars_40pts": [{"name": "Машина Весны 6 (40pt)", "est_value": "цены нет"}], 
-                "advice": "Весенний сезон Series 6: распродажа активов перед сменой серии."
-            }
-        }
-    },
-    7: { # Шаблон для будущих обновлений (когда начнется 7 серия, просто заполните этот блок)
-        "name": "Series 7: Next Update",
-        "series_rewards": "80 PTS: Новинка, 160 PTS: Награда",
-        "weeks": {
-            1: {"season": "Summer", "cars_20pts": [{"name": "Машина Лета 7", "est_value": "цены нет"}], "cars_40pts": [{"name": "Машина Лета 7 (40pt)", "est_value": "цены нет"}], "advice": "Лето 7-й серии."},
-            2: {"season": "Autumn", "cars_20pts": [{"name": "Машина Осени 7", "est_value": "цены нет"}], "cars_40pts": [{"name": "Машина Осени 7 (40pt)", "est_value": "цены нет"}], "advice": "Осень 7-й серии."},
-            3: {"season": "Winter", "cars_20pts": [{"name": "Машина Зимы 7", "est_value": "цены нет"}], "cars_40pts": [{"name": "Машина Зимы 7 (40pt)", "est_value": "цены нет"}], "advice": "Зима 7-й серии."},
-            4: {"season": "Spring", "cars_20pts": [{"name": "Машина Весны 7", "est_value": "цены нет"}], "cars_40pts": [{"name": "Машина Весны 7 (40pt)", "est_value": "цены нет"}], "advice": "Весна 7-й серии."}
-        }
-    }
-}
+DEEPSEEK_API_KEY = os.environ.get("DEEPSEEK_API_KEY")
+SERPER_API_KEY = os.environ.get("SERPER_API_KEY")
 
-def get_current_series_and_week():
-    # Базовая точка отсчета (первый четверг старта 6-й серии)
+SEASONS_CYCLE = ["Summer", "Autumn", "Winter", "Spring"]
+
+
+def get_calendar_context(today: datetime.date | None = None) -> dict:
+    """Вычисляет номер серии, номер недели и название сезона от старта Series 6."""
+    if today is None:
+        today = datetime.date.today()
+
     start_date = datetime.date(2026, 10, 8)
-    today = datetime.date.today()
-    
-    days_diff = (today - start_date).days
-    if days_diff < 0:
-        days_diff = 0
-        
+    days_diff = max(0, (today - start_date).days)
     total_weeks = days_diff // 7
-    
-    # Каждые 4 недели происходит переход на новую серию
-    series_number = 6 + (total_weeks // 4)
-    week_number = (total_weeks % 4) + 1
-    
-    # Страховка: если наступила серия, которой еще нет в словаре, берем последнюю доступную
-    if series_number not in GAME_SCHEDULE:
-        series_number = max(GAME_SCHEDULE.keys())
-        
-    return series_number, week_number
+
+    series_num = 6 + (total_weeks // 4)
+    week_num = (total_weeks % 4) + 1
+    season_name = SEASONS_CYCLE[(week_num - 1) % 4]
+
+    return {
+        "date_str": today.strftime("%Y-%m-%d"),
+        "series_num": series_num,
+        "week_num": week_num,
+        "season_name": season_name,
+    }
+
+
+def serper_search(query: str, num: int = 5) -> str:
+    """Выполняет поисковый запрос через Serper API и собирает текстовый контекст."""
+    url = "https://google.serper.dev/search"
+    headers = {
+        "X-API-KEY": SERPER_API_KEY,
+        "Content-Type": "application/json",
+    }
+    payload = json.dumps({
+        "q": query,
+        "num": num,
+        "gl": "us",
+        "hl": "en",
+    })
+
+    try:
+        resp = requests.post(url, headers=headers, data=payload, timeout=15)
+        if resp.status_code != 200:
+            print(f"[Serper] HTTP {resp.status_code} для запроса: {query}")
+            return ""
+
+        data = resp.json()
+        chunks = []
+
+        if isinstance(data.get("answerBox"), dict):
+            box = data["answerBox"]
+            title = box.get("title", "")
+            snippet = box.get("snippet", "") or box.get("answer", "")
+            if title or snippet:
+                chunks.append(f"ANSWER BOX: {title} - {snippet}")
+
+        for item in data.get("organic", []):
+            if isinstance(item, dict):
+                title = item.get("title", "")
+                snippet = item.get("snippet", "")
+                link = item.get("link", "")
+                chunks.append(f"RESULT: {title} | {snippet} ({link})")
+
+        return "\n".join(chunks)
+    except Exception as e:
+        print(f"[Serper] Ошибка запроса '{query}': {e}")
+        return ""
+
+
+def step_1_collect_search_data(ctx: dict) -> str:
+    """ЭТАП 1: Сбор актуальной информации через Serper под вычисленный сезон и серию."""
+    if not SERPER_API_KEY:
+        print("Ошибка: не задан SERPER_API_KEY.")
+        return ""
+
+    s_num = ctx["series_num"]
+    season = ctx["season_name"]
+    date_str = ctx["date_str"]
+
+    queries = [
+        f"Forza Horizon 6 Series {s_num} {season} festival playlist rewards",
+        f"Forza Horizon 6 Series {s_num} {season} breakdown rewards reddit",
+        f"Forza Horizon 6 Series {s_num} rewards {date_str[:7]}",
+    ]
+
+    print(f"[ЭТАП 1] Поиск данных для Series {s_num}, сезон: {season} ({date_str})...")
+    collected = []
+    for q in queries:
+        res = serper_search(q, num=5)
+        if res:
+            collected.append(f"--- QUERY: {q} ---\n{res}")
+
+    return "\n\n".join(collected)
+
+
+def step_2_parse_with_deepseek(ctx: dict, search_text: str) -> dict | None:
+    """ЭТАП 2: Формирование итогового JSON через DeepSeek на основе найденных данных."""
+    if not DEEPSEEK_API_KEY:
+        print("Ошибка: не задан DEEPSEEK_API_KEY.")
+        return None
+
+    url = "https://api.deepseek.com/chat/completions"
+    headers = {
+        "Content-Type": "application/json",
+        "Authorization": f"Bearer {DEEPSEEK_API_KEY}",
+    }
+
+    prompt = f"""
+Current date: {ctx["date_str"]}.
+Expected calendar position: Series {ctx["series_num"]}, Week {ctx["week_num"]}, Season: {ctx["season_name"]}.
+
+You are a data extractor for Forza Horizon 6.
+Using ONLY the search snippets below, extract the festival playlist data for Series {ctx["series_num"]} and season "{ctx["season_name"]}".
+
+Search Snippets:
+{search_text}
+
+Return a JSON object with this exact schema:
+{{
+  "current_season": "{ctx["season_name"]}",
+  "series_number": "Series {ctx["series_num"]}",
+  "series_rewards": "<string with series rewards if present in snippets, otherwise empty string>",
+  "series_rewards_80pts": {{"name": "<car name if present, else ''>", "est_value": "цены нет"}},
+  "series_rewards_160pts": {{"name": "<car name if present, else ''>", "est_value": "цены нет"}},
+  "cars_20pts": [{{"name": "<car name for first/lower points tier>", "est_value": "цены нет"}}],
+  "cars_40pts": [{{"name": "<car name for second/higher points tier>", "est_value": "цены нет"}}],
+  "trading_advice": "<short trading tip in Russian for {ctx["season_name"]} of Series {ctx["series_num"]}>"
+}}
+
+Rules:
+1. Output ONLY raw valid JSON. No markdown fences (```), no explanations.
+2. Do NOT invent or copy cars from unrelated weeks if not supported by the snippets.
+3. Keep "est_value" as "цены нет" unless an explicit credit value is stated in the snippets.
+"""
+
+    print("[ЭТАП 2] Обработка результатов поиска через DeepSeek...")
+    try:
+        resp = requests.post(
+            url,
+            headers=headers,
+            json={
+                "model": "deepseek-chat",
+                "messages": [
+                    {"role": "system", "content": "You output strictly valid JSON objects without markdown."},
+                    {"role": "user", "content": prompt},
+                ],
+                "temperature": 0.1,
+            },
+            timeout=30,
+        )
+        if resp.status_code != 200:
+            print(f"[ЭТАП 2] Ошибка DeepSeek API: {resp.status_code} - {resp.text}")
+            return None
+
+        raw_content = resp.json()["choices"][0]["message"]["content"].strip()
+        if raw_content.startswith("```json"):
+            raw_content = raw_content[7:]
+        elif raw_content.startswith("```"):
+            raw_content = raw_content[3:]
+        if raw_content.endswith("```"):
+            raw_content = raw_content[:-3]
+
+        parsed = json.loads(raw_content.strip())
+        if isinstance(parsed, dict):
+            parsed["current_season"] = ctx["season_name"]
+            return parsed
+    except Exception as e:
+        print(f"[ЭТАП 2] Ошибка разбора ответа DeepSeek: {e}")
+
+    return None
+
 
 if __name__ == "__main__":
-    s_num, w_num = get_current_series_and_week()
-    series_info = GAME_SCHEDULE[s_num]
-    week_data = series_info["weeks"][w_num]
-    
-    playlist_data = {
-        "current_season": week_data["season"],
-        "series_number": series_info["name"],
-        "series_rewards": series_info["series_rewards"],
-        "series_rewards_80pts": {"name": "2025 BMW M4 CS", "est_value": "15 000 000 CR"},
-        "series_rewards_160pts": {"name": "2015 Koenigsegg One:1", "est_value": "20 000 000 CR"},
-        "cars_20pts": week_data["cars_20pts"],
-        "cars_40pts": week_data["cars_40pts"],
-        "trading_advice": week_data["advice"],
-        "last_updated": datetime.datetime.now().strftime("%Y-%m-%d %H:%M:%S")
-    }
-    
-    print("\n--- Финальный JSON ---")
-    print(json.dumps(playlist_data, ensure_ascii=False, indent=2))
-    print("-" * 40)
-    
+    calendar_ctx = get_calendar_context()
+    search_context = step_1_collect_search_data(calendar_ctx)
+
+    if not search_context:
+        print("Критическая ошибка: Serper не вернул данных.")
+        raise SystemExit(1)
+
+    playlist_data = step_2_parse_with_deepseek(calendar_ctx, search_context)
+
+    if not playlist_data or "series_number" not in playlist_data:
+        print("Критическая ошибка: DeepSeek не вернул валидный JSON.")
+        raise SystemExit(1)
+
+    playlist_data["last_updated"] = datetime.datetime.now().strftime("%Y-%m-%d %H:%M:%S")
+
     with open("playlist.json", "w", encoding="utf-8") as f:
         json.dump(playlist_data, f, ensure_ascii=False, indent=2)
-        
-    print(f"Успешно: Series {s_num}, Неделя {w_num} ({week_data['season']}) записана в playlist.json")
+
+    print("playlist.json успешно обновлен через Serper + DeepSeek!")
