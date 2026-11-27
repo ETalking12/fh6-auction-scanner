@@ -48,9 +48,9 @@ class SeasonSyncStatus extends StatelessWidget {
         Container(
           padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 4),
           decoration: BoxDecoration(
-            color: badgeColor.withValues(alpha: 0.16),
+            color: badgeColor.withOpacity(0.16),
             borderRadius: BorderRadius.circular(8),
-            border: Border.all(color: badgeColor.withValues(alpha: 0.45)),
+            border: Border.all(color: badgeColor.withOpacity(0.45)),
           ),
           child: Text(
             badgeText,
@@ -66,7 +66,7 @@ class SeasonSyncStatus extends StatelessWidget {
         Text(
           formatLastUpdated(lastUpdated),
           style: TextStyle(
-            color: Colors.white.withValues(alpha: 0.75),
+            color: Colors.white.withOpacity(0.75),
             fontSize: 11,
             fontWeight: FontWeight.w400,
           ),
