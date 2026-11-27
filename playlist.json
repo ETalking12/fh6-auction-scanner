@@ -1,31 +1,27 @@
 {
   "current_season": "Spring",
   "series_number": "Series 7",
-  "series_rewards": "2017 Mercedes-AMG GT R and 2017 Saleen S7 LM",
+  "series_rewards": "2016 Honda S660 Alpha and 1970 Honda N600",
   "series_rewards_80pts": {
-    "name": "2017 Mercedes-AMG GT R",
+    "name": "2016 Honda S660 Alpha",
     "est_value": "цены нет"
   },
   "series_rewards_160pts": {
-    "name": "2017 Saleen S7 LM",
+    "name": "1970 Honda N600",
     "est_value": "цены нет"
   },
   "cars_20pts": [
     {
-      "name": "1996 Toyota Starlet Glanza V",
+      "name": "1966 Hillman Imp",
       "est_value": "цены нет"
     }
   ],
   "cars_40pts": [
     {
-      "name": "1966 Hillman Imp",
-      "est_value": "цены нет"
-    },
-    {
-      "name": "1974 Toyota Corolla",
+      "name": "1974 Toyota Corolla SR5",
       "est_value": "цены нет"
     }
   ],
-  "trading_advice": "Весной Series 7 следите за наградными авто Mercedes-AMG GT R и Saleen S7 LM: держите их до окончания серии, пока предложение на аукционе не сократится, и не переплачивайте за Starlet Glanza V в первую неделю.",
-  "last_updated": "2026-11-27 10:47:30"
+  "trading_advice": "В весеннем сезоне Series 7 сначала забирайте 1966 Hillman Imp на 15 PTS и 1974 Toyota Corolla SR5 на 30 PTS — это сезонные награды с ограниченным окном получения. Следите за аукционом в первые часы после открытия Spring: выставляйте ставки на Hillman Imp и Corolla SR5, пока предложений мало, а также проверяйте лоты 2016 Honda S660 Alpha и 1970 Honda N600 из серии — их выгодно снипать до окончания недели.",
+  "last_updated": "2026-11-27 10:59:44"
 }
