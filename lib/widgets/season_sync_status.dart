@@ -1,4 +1,3 @@
-
 import 'package:flutter/material.dart';
 
 class SeasonSyncStatus extends StatelessWidget {
@@ -18,7 +17,11 @@ class SeasonSyncStatus extends StatelessWidget {
 
     final trimmed = raw.trim();
     final isoCandidate = trimmed.replaceFirst(' ', 'T');
-    final parsed = DateTime.tryParse(isoCandidate);
+    final utcCandidate =
+        isoCandidate.endsWith('Z') ? isoCandidate : '${isoCandidate}Z';
+    final parsed =
+        (DateTime.tryParse(utcCandidate) ?? DateTime.tryParse(isoCandidate))
+            ?.toLocal();
 
     if (parsed == null) {
       return 'Обновлено: $trimmed';
