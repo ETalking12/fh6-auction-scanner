@@ -623,7 +623,7 @@ class _StrategyAdvisorTabState extends State<StrategyAdvisorTab> {
 }
 
 // ==========================================
-// 2. СКАНЕР АУКЦИОНА
+// 2. СКАНЕР АУКЦИОНА (УЛУЧШЕННЫЙ)
 // ==========================================
 class ScannerTab extends StatefulWidget {
   final Function(
@@ -637,24 +637,46 @@ class ScannerTab extends StatefulWidget {
   State<ScannerTab> createState() => _ScannerTabState();
 }
 
+class _ScannerLotCandidate {
+  final String carName;
+  final int currentBid;
+  final int buyoutPrice;
+  final double top;
+
+  const _ScannerLotCandidate({
+    required this.carName,
+    required this.currentBid,
+    required this.buyoutPrice,
+    required this.top,
+  });
+}
+
 class _ScannerTabState extends State<ScannerTab> {
   CameraController? _controller;
   final TextRecognizer _textRecognizer = TextRecognizer();
   bool _isProcessing = false;
   bool _isScanning = false;
+  bool _isPaused = false;
   bool _isTorchOn = false;
 
   int _targetMarketValue = 20000000;
   double _desiredDiscount = 0.30;
 
   int _detectedPrice = 0;
+  int _detectedBidPrice = 0;
   String _detectedCarName = "";
   bool _isSnipeAlert = false;
+  int _snipeConfirmStreak = 0;
   String _lastRawText = "Готов к сканированию...";
-  String _statusBanner = "Вместите активные лоты в окно сканера";
+  String _statusBanner = "Наведите камеру на карточки лотов аукциона";
 
   final List<int> _sessionScannedPrices = [];
   int _sessionAveragePrice = 0;
+
+  static final RegExp _noiseLinePattern = RegExp(
+    r'^(аукционный дом|ставка перебита|вы лидируете|завершается|истекает|осталось|меню выкупа|выбрать|назад|настройки аукциона|описание аукциона|auction house|outbid|winning|ending soon|time remaining)$',
+    caseSensitive: false,
+  );
 
   @override
   void initState() {
@@ -665,6 +687,7 @@ class _ScannerTabState extends State<ScannerTab> {
 
   Future<void> _loadCalibration() async {
     final prefs = await SharedPreferences.getInstance();
+    if (!mounted) return;
     setState(() {
       _targetMarketValue = prefs.getInt("snipe_market_value") ?? 20000000;
       _desiredDiscount = prefs.getDouble("snipe_discount") ?? 0.30;
@@ -673,31 +696,64 @@ class _ScannerTabState extends State<ScannerTab> {
           prefs.getStringList("session_sold_prices");
       if (savedPrices != null) {
         _sessionScannedPrices.clear();
-        _sessionScannedPrices
-            .addAll(savedPrices.map((e) => int.tryParse(e) ?? 0));
-        if (_sessionScannedPrices.isNotEmpty) {
-          int sum = _sessionScannedPrices.reduce((a, b) => a + b);
-          _sessionAveragePrice = (sum / _sessionScannedPrices.length).round();
+        for (final s in savedPrices) {
+          final parsed = int.tryParse(s) ?? 0;
+          if (_isPlausibleAuctionPrice(parsed)) {
+            _sessionScannedPrices.add(parsed);
+          }
         }
+        _recalculateMedianMarket();
       }
     });
+  }
+
+  void _recalculateMedianMarket() {
+    if (_sessionScannedPrices.isEmpty) {
+      _sessionAveragePrice = 0;
+      return;
+    }
+    final sorted = List<int>.from(_sessionScannedPrices)..sort();
+    final mid = sorted.length ~/ 2;
+    if (sorted.length.isOdd) {
+      _sessionAveragePrice = sorted[mid];
+    } else {
+      _sessionAveragePrice = ((sorted[mid - 1] + sorted[mid]) / 2).round();
+    }
+  }
+
+  bool _isPlausibleAuctionPrice(int val) {
+    // Отсекаем мелкие обрывки вроде 20000, годы и нереалистичные значения
+    return val >= 50000 && val <= 40000000;
   }
 
   Future<void> _saveCalibration(int value, double discount) async {
     final prefs = await SharedPreferences.getInstance();
     await prefs.setInt("snipe_market_value", value);
     await prefs.setDouble("snipe_discount", discount);
+    if (!mounted) return;
     setState(() {
       _targetMarketValue = value;
       _desiredDiscount = discount;
+      _snipeConfirmStreak = 0;
     });
   }
 
   Future<void> _saveSessionPrices() async {
     final prefs = await SharedPreferences.getInstance();
-    List<String> stringPrices =
+    final stringPrices =
         _sessionScannedPrices.map((e) => e.toString()).toList();
     await prefs.setStringList("session_sold_prices", stringPrices);
+  }
+
+  Future<void> _resetSessionStats() async {
+    _sessionScannedPrices.clear();
+    _sessionAveragePrice = 0;
+    _snipeConfirmStreak = 0;
+    await _saveSessionPrices();
+    if (!mounted) return;
+    setState(() {
+      _statusBanner = "Статистика сессии сброшена";
+    });
   }
 
   Future<void> _initCamera() async {
@@ -723,37 +779,79 @@ class _ScannerTabState extends State<ScannerTab> {
         .setFlashMode(_isTorchOn ? FlashMode.torch : FlashMode.off);
   }
 
-  String _matchCarName(String rawText) {
-    if (widget.referenceCars.isEmpty || rawText.isEmpty) return rawText;
-    final words = rawText
-        .toUpperCase()
-        .split(RegExp(r'\s+'))
-        .where((w) => w.length > 2)
-        .toSet();
-    if (words.isEmpty) return rawText;
+  void _togglePause() {
+    setState(() {
+      _isPaused = !_isPaused;
+      _snipeConfirmStreak = 0;
+      _statusBanner = _isPaused
+          ? "Сканирование на паузе"
+          : "Возобновлено сканирование лотов";
+    });
+  }
 
-    String bestMatch = rawText;
+  /// Извлекает суммы кредитов из строки (включая числа с пробелами/запятыми: "8 181 000", "20 000 000")
+  List<int> _extractPricesFromLine(String rawLine) {
+    final matches =
+        RegExp(r'\d[\d\s,.\u00A0]{2,}\d|\d{5,8}').allMatches(rawLine);
+    final prices = <int>[];
+    for (final m in matches) {
+      final token = m.group(0) ?? "";
+      // Игнорируем строки с датами или чисто 4-значные годы без разделителей тысяч
+      final hasThousandsSep =
+          token.contains(' ') || token.contains(',') || token.contains('\u00A0');
+      final digitsOnly = token.replaceAll(RegExp(r'[^0-9]'), '');
+      if (digitsOnly.isEmpty) continue;
+      if (!hasThousandsSep && digitsOnly.length == 4) {
+        final year = int.tryParse(digitsOnly) ?? 0;
+        if (year >= 1950 && year <= 2030) continue;
+      }
+      final val = int.tryParse(digitsOnly);
+      if (val != null && _isPlausibleAuctionPrice(val)) {
+        prices.add(val);
+      }
+    }
+    return prices;
+  }
+
+  String _matchCarName(String rawText) {
+    final cleaned = rawText
+        .replaceAll(RegExp(r'[^A-Za-zА-Яа-я0-9\s\-]'), ' ')
+        .replaceAll(RegExp(r'\s+'), ' ')
+        .trim();
+    if (cleaned.isEmpty) return "";
+    if (widget.referenceCars.isEmpty) return cleaned;
+
+    final tokens = cleaned
+        .toUpperCase()
+        .split(' ')
+        .where((w) => w.length >= 2)
+        .toSet();
+    if (tokens.isEmpty) return cleaned;
+
+    String bestCar = "";
     int bestScore = 0;
 
     for (final car in widget.referenceCars) {
       final upperCar = car.toUpperCase();
       int score = 0;
-      for (final w in words) {
-        if (upperCar.contains(w)) {
-          score++;
+      for (final t in tokens) {
+        if (upperCar.contains(t)) {
+          score += (t.length >= 4) ? 2 : 1;
         }
       }
       if (score > bestScore) {
         bestScore = score;
-        bestMatch = car;
+        bestCar = car;
       }
     }
-    return bestScore > 0 ? bestMatch : rawText;
+
+    return bestScore >= 2 ? bestCar : cleaned;
   }
 
   void _startScanLoop() async {
     while (_isScanning && mounted) {
-      if (_controller != null &&
+      if (!_isPaused &&
+          _controller != null &&
           _controller!.value.isInitialized &&
           !_isProcessing) {
         _isProcessing = true;
@@ -765,20 +863,27 @@ class _ScannerTabState extends State<ScannerTab> {
           final recognizedText = await _textRecognizer.processImage(inputImage);
           if (!mounted) break;
 
-          List> allLines = [];
-          for (TextBlock block in recognizedText.blocks) {
-            for (TextLine line in block.lines) {
+          final allLines = >[];
+          for (final block in recognizedText.blocks) {
+            for (final line in block.lines) {
+              final text = line.text.trim();
+              if (text.isEmpty) continue;
               allLines.add({
-                'text': line.text,
-                'top': line.boundingBox.top,
-                'left': line.boundingBox.left,
-                'right': line.boundingBox.right,
-                'bottom': line.boundingBox.bottom,
+                'text': text,
+                'top': line.boundingBox.top.toDouble(),
+                'bottom': line.boundingBox.bottom.toDouble(),
+                'left': line.boundingBox.left.toDouble(),
+                'right': line.boundingBox.right.toDouble(),
               });
             }
           }
 
           if (allLines.isEmpty) {
+            if (mounted) {
+              setState(() {
+                _lastRawText = "Текст в кадре не обнаружен";
+              });
+            }
             _isProcessing = false;
             continue;
           }
@@ -786,114 +891,177 @@ class _ScannerTabState extends State<ScannerTab> {
           allLines.sort(
               (a, b) => (a['top'] as double).compareTo(b['top'] as double));
 
-          List<List>> cards = [];
-          List> currentCard = [];
-          double? lastTop;
+          // Группируем строки в карточки лотов по вертикальному зазору между строками
+          final cards = <List>>[];
+          var currentCard = >[];
+          double? lastBottom;
 
-          for (var line in allLines) {
-            double top = line['top'] as double;
-            if (lastTop == null || (top - lastTop) < 55) {
+          for (final line in allLines) {
+            final top = line['top'] as double;
+            final bottom = line['bottom'] as double;
+            if (lastBottom == null || (top - lastBottom) < 38) {
               currentCard.add(line);
             } else {
               if (currentCard.isNotEmpty) cards.add(currentCard);
               currentCard = [line];
             }
-            lastTop = top;
+            lastBottom = lastBottom == null
+                ? bottom
+                : (bottom > lastBottom ? bottom : lastBottom);
           }
           if (currentCard.isNotEmpty) cards.add(currentCard);
 
-          int bestInstantBuyout = 0;
-          String bestCarName = "";
-          String debugText = "";
+          final candidates = <_ScannerLotCandidate>[];
 
-          for (var card in cards) {
-            String cardText = "";
-            List> crPriceItems = [];
+          for (final card in cards) {
+            final nameParts = <String>[];
+            final priceEntries = >[];
+            double cardTop = card.first['top'] as double;
 
-            for (var line in card) {
-              String text = line['text'] as String;
-              String textUpper = text.toUpperCase();
-              cardText += "$text ";
+            for (final line in card) {
+              final text = (line['text'] as String).trim();
+              final left = line['left'] as double;
 
-              if (textUpper.contains("CR")) {
-                String cleaned = text.replaceAll(RegExp(r'[^0-9]'), '');
-                int? val = int.tryParse(cleaned);
-                if (val != null && val >= 10000 && val <= 40000000) {
-                  crPriceItems.add({
-                    'value': val,
-                    'left': line['left'],
-                  });
+              if (_noiseLinePattern.hasMatch(text)) {
+                continue;
+              }
+
+              final linePrices = _extractPricesFromLine(text);
+              if (linePrices.isNotEmpty) {
+                for (final p in linePrices) {
+                  priceEntries.add({'value': p, 'left': left});
+                }
+                // Убираем из текста названия явные числа-цены, оставляя марку/модель/год
+                final withoutPrices = text
+                    .replaceAll(RegExp(r'\d[\d\s,.\u00A0]{2,}\d|\d{5,8}'), '')
+                    .replaceAll(RegExp(r'\bCR\b', caseSensitive: false), '')
+                    .trim();
+                if (withoutPrices.isNotEmpty &&
+                    !RegExp(r'^[RSEDCBAX]\s*\d{2,3}$', caseSensitive: false)
+                        .hasMatch(withoutPrices)) {
+                  nameParts.add(withoutPrices);
+                }
+              } else {
+                // Отсекаем класс авто вроде "R 927" и одиночные цифры
+                if (!RegExp(r'^[RSEDCBAX]\s*\d{2,3}$', caseSensitive: false)
+                        .hasMatch(text) &&
+                    !RegExp(r'^\d{1,3}$').hasMatch(text)) {
+                  nameParts.add(text);
                 }
               }
             }
 
-            if (crPriceItems.isNotEmpty) {
-              crPriceItems.sort((a, b) =>
-                  (a['left'] as double).compareTo(b['left'] as double));
-              int instantBuyout = crPriceItems.last['value'];
+            if (priceEntries.isEmpty) continue;
 
-              if (!_sessionScannedPrices.contains(instantBuyout) &&
-                  instantBuyout > 20000) {
-                _sessionScannedPrices.add(instantBuyout);
-                int sum = _sessionScannedPrices.reduce((a, b) => a + b);
-                _sessionAveragePrice =
-                    (sum / _sessionScannedPrices.length).round();
-                _saveSessionPrices();
-              }
+            // В карточке лота левая цена — текущая ставка, самая правая — мгновенный выкуп
+            priceEntries.sort(
+                (a, b) => (a['left'] as double).compareTo(b['left'] as double));
 
-              if (bestInstantBuyout == 0 ||
-                  instantBuyout < bestInstantBuyout) {
-                bestInstantBuyout = instantBuyout;
+            final int buyoutPrice = priceEntries.last['value'] as int;
+            final int currentBid = priceEntries.length > 1
+                ? (priceEntries.first['value'] as int)
+                : buyoutPrice;
 
-                String rawName = cardText
-                    .replaceAll(RegExp(r'[^A-Za-zА-Яа-я0-9\s]'), '')
-                    .trim();
-                bestCarName = _matchCarName(rawName);
-                debugText = "Лот: $bestCarName | Выкуп: $bestInstantBuyout CR";
-              }
-            }
+            final rawName = nameParts.join(' ');
+            final matchedName = _matchCarName(rawName);
+
+            candidates.add(_ScannerLotCandidate(
+              carName: matchedName.isNotEmpty ? matchedName : "Лот аукциона",
+              currentBid: currentBid,
+              buyoutPrice: buyoutPrice,
+              top: cardTop,
+            ));
           }
 
-          setState(() {
-            _lastRawText =
-                debugText.isNotEmpty ? debugText : "Сканирование лотов...";
-          });
-
-          if (bestInstantBuyout > 0) {
-            int baselineMarket = _sessionAveragePrice > 0
-                ? _sessionAveragePrice
-                : _targetMarketValue;
-            int alertThreshold =
-                (baselineMarket * (1 - _desiredDiscount)).round();
-
-            setState(() {
-              _detectedPrice = bestInstantBuyout;
-              if (bestCarName.isNotEmpty) _detectedCarName = bestCarName;
-
-              if (bestInstantBuyout <= alertThreshold) {
-                _isSnipeAlert = true;
-                int diff = baselineMarket - bestInstantBuyout;
-                double percent = (diff / baselineMarket) * 100;
-                _statusBanner =
-                    "🔥 СНАЙП! Забрать сейчас: $bestInstantBuyout CR (Ниже рынка на ${percent.toStringAsFixed(1)}%)";
-                HapticFeedback.heavyImpact();
-              } else {
-                _isSnipeAlert = false;
-                _statusBanner =
-                    "Мгновенный выкуп: $bestInstantBuyout CR | Рынок: $baselineMarket CR";
-              }
-            });
-          } else {
+          if (candidates.isEmpty) {
+            _snipeConfirmStreak = 0;
             if (mounted) {
               setState(() {
                 _detectedPrice = 0;
+                _detectedBidPrice = 0;
                 _isSnipeAlert = false;
-                _statusBanner = "Ожидание лотов...";
+                _lastRawText = "Цены лотов не распознаны";
+                _statusBanner = "Приблизьте экран с ценами ставок и выкупа";
               });
             }
+            _isProcessing = false;
+            continue;
+          }
+
+          // Обновляем статистику сессии только по валидным ценам выкупа
+          bool addedToStats = false;
+          for (final c in candidates) {
+            if (_isPlausibleAuctionPrice(c.buyoutPrice) &&
+                !_sessionScannedPrices.contains(c.buyoutPrice)) {
+              _sessionScannedPrices.add(c.buyoutPrice);
+              addedToStats = true;
+            }
+          }
+          if (addedToStats) {
+            if (_sessionScannedPrices.length > 40) {
+              _sessionScannedPrices.removeRange(
+                  0, _sessionScannedPrices.length - 40);
+            }
+            _recalculateMedianMarket();
+            await _saveSessionPrices();
+          }
+
+          final int baselineMarket = _sessionAveragePrice > 0
+              ? _sessionAveragePrice
+              : _targetMarketValue;
+          final int alertThreshold =
+              (baselineMarket * (1 - _desiredDiscount)).round();
+
+          // Выбираем лучший лот: приоритет у лота со снайп-ценой и названием, иначе первый верхний лот
+          _ScannerLotCandidate chosen = candidates.first;
+          for (final c in candidates) {
+            if (c.buyoutPrice <= alertThreshold &&
+                c.carName != "Лот аукциона") {
+              chosen = c;
+              break;
+            }
+          }
+
+          final bool isCandidateSnipe = chosen.buyoutPrice <= alertThreshold;
+          if (isCandidateSnipe) {
+            _snipeConfirmStreak++;
+          } else {
+            _snipeConfirmStreak = 0;
+          }
+
+          // Подтверждаем сигнал снайпа минимум на 2 кадрах подряд для защиты от ложных срабатываний
+          final bool confirmedSnipe = isCandidateSnipe && _snipeConfirmStreak >= 2;
+
+          if (mounted) {
+            setState(() {
+              _detectedPrice = chosen.buyoutPrice;
+              _detectedBidPrice = chosen.currentBid;
+              _detectedCarName = chosen.carName;
+              _lastRawText =
+                  "${chosen.carName} • Ставка: ${chosen.currentBid} • Выкуп: ${chosen.buyoutPrice}";
+
+              if (confirmedSnipe) {
+                _isSnipeAlert = true;
+                final diff = baselineMarket - chosen.buyoutPrice;
+                final percent = (diff / baselineMarket) * 100;
+                _statusBanner =
+                    "🔥 СНАЙП! Выкуп ${chosen.buyoutPrice} CR (ниже ориентира на ${percent.toStringAsFixed(1)}%)";
+                HapticFeedback.heavyImpact();
+              } else if (isCandidateSnipe) {
+                _isSnipeAlert = false;
+                _statusBanner =
+                    "Проверка выгодного выкупа ${chosen.buyoutPrice} CR...";
+              } else {
+                _isSnipeAlert = false;
+                _statusBanner =
+                    "Выкуп: ${chosen.buyoutPrice} CR | Ориентир: $baselineMarket CR";
+              }
+            });
           }
         } catch (e) {
-          if (mounted) setState(() => _lastRawText = "Ошибка сканирования");
+          if (mounted) {
+            setState(() => _lastRawText = "Ошибка распознавания кадра");
+          }
         } finally {
           if (image != null) {
             try {
@@ -906,7 +1074,7 @@ class _ScannerTabState extends State<ScannerTab> {
           _isProcessing = false;
         }
       }
-      await Future.delayed(const Duration(milliseconds: 1000));
+      await Future.delayed(const Duration(milliseconds: 900));
     }
   }
 
@@ -925,13 +1093,13 @@ class _ScannerTabState extends State<ScannerTab> {
           content: Column(
             mainAxisSize: MainAxisSize.min,
             children: [
-              Text("Средняя цена закрытых сделок: $_sessionAveragePrice CR",
+              Text("Медиана сессии: $_sessionAveragePrice CR",
                   style: const TextStyle(
                       color: Colors.greenAccent,
                       fontSize: 13,
                       fontWeight: FontWeight.bold)),
               const SizedBox(height: 10),
-              const Text("Укажите целевую рыночную стоимость:",
+              const Text("Базовый ориентир цены (если мало данных в сессии):",
                   style: TextStyle(color: Colors.white70, fontSize: 12)),
               const SizedBox(height: 10),
               TextField(
@@ -939,12 +1107,12 @@ class _ScannerTabState extends State<ScannerTab> {
                 style: const TextStyle(color: Colors.white),
                 keyboardType: TextInputType.number,
                 decoration: const InputDecoration(
-                    labelText: "Рыночная цена (CR)",
+                    labelText: "Ориентир рынка (CR)",
                     labelStyle: TextStyle(color: Colors.white54)),
               ),
               const SizedBox(height: 20),
               Text(
-                  "Желаемая скидка от рынка: ${(tempDiscount * 100).toInt()}%",
+                  "Желаемая скидка от ориентира: ${(tempDiscount * 100).toInt()}%",
                   style: const TextStyle(
                       color: Colors.greenAccent, fontWeight: FontWeight.bold)),
               Slider(
@@ -959,6 +1127,14 @@ class _ScannerTabState extends State<ScannerTab> {
             ],
           ),
           actions: [
+            TextButton(
+              onPressed: () async {
+                Navigator.pop(ctx);
+                await _resetSessionStats();
+              },
+              child: const Text("СБРОС СЕССИИ",
+                  style: TextStyle(color: Colors.amberAccent)),
+            ),
             TextButton(
                 onPressed: () => Navigator.pop(ctx),
                 child: const Text("ОТМЕНА",
@@ -988,8 +1164,8 @@ class _ScannerTabState extends State<ScannerTab> {
         initialMarket > 0 ? (priceDifference / initialMarket) * 100 : 0.0;
 
     String diffText = priceDifference <= 0
-        ? "Ниже рынка на ${priceDifference.abs()} CR (${percentDifference.abs().toStringAsFixed(1)}%) 🔥"
-        : "Выше рынка на $priceDifference CR (+${percentDifference.toStringAsFixed(1)}%) ⚠️";
+        ? "Ниже ориентира на ${priceDifference.abs()} CR (${percentDifference.abs().toStringAsFixed(1)}%) 🔥"
+        : "Выше ориентира на $priceDifference CR (+${percentDifference.toStringAsFixed(1)}%) ⚠️";
 
     final nameController = TextEditingController(text: guessedName);
     final priceController = TextEditingController(text: currentPrice.toString());
@@ -1024,8 +1200,7 @@ class _ScannerTabState extends State<ScannerTab> {
                 child: Column(
                   crossAxisAlignment: CrossAxisAlignment.start,
                   children: [
-                    const Text(
-                        "Сравнение со средним рынком закрытых сделок:",
+                    const Text("Сравнение с ориентиром сессии:",
                         style: TextStyle(color: Colors.white70, fontSize: 11)),
                     const SizedBox(height: 4),
                     Text(diffText,
@@ -1061,7 +1236,7 @@ class _ScannerTabState extends State<ScannerTab> {
                 style: const TextStyle(color: Colors.white),
                 keyboardType: TextInputType.number,
                 decoration: const InputDecoration(
-                    labelText: "Средняя цена закрытых сделок (CR)",
+                    labelText: "Ориентир цены (CR)",
                     labelStyle: TextStyle(color: Colors.white54)),
               ),
               const SizedBox(height: 10),
@@ -1125,7 +1300,10 @@ class _ScannerTabState extends State<ScannerTab> {
                   style: const TextStyle(color: Colors.redAccent))));
     }
 
-    int alertThreshold = (_targetMarketValue * (1 - _desiredDiscount)).round();
+    final int baselineMarket =
+        _sessionAveragePrice > 0 ? _sessionAveragePrice : _targetMarketValue;
+    final int alertThreshold =
+        (baselineMarket * (1 - _desiredDiscount)).round();
 
     return Scaffold(
       backgroundColor: Colors.black,
@@ -1134,18 +1312,32 @@ class _ScannerTabState extends State<ScannerTab> {
           Positioned.fill(child: CameraPreview(_controller!)),
           Positioned(
             top: 45,
-            right: 20,
-            child: FloatingActionButton.small(
-              heroTag: "btn1",
-              backgroundColor: _isTorchOn ? Colors.amberAccent : Colors.black54,
-              onPressed: _toggleTorch,
-              child: Icon(_isTorchOn ? Icons.flash_on : Icons.flash_off,
-                  color: _isTorchOn ? Colors.black : Colors.white),
+            right: 16,
+            child: Row(
+              children: [
+                FloatingActionButton.small(
+                  heroTag: "btn_pause",
+                  backgroundColor:
+                      _isPaused ? Colors.amberAccent : Colors.black54,
+                  onPressed: _togglePause,
+                  child: Icon(_isPaused ? Icons.play_arrow : Icons.pause,
+                      color: _isPaused ? Colors.black : Colors.white),
+                ),
+                const SizedBox(width: 8),
+                FloatingActionButton.small(
+                  heroTag: "btn1",
+                  backgroundColor:
+                      _isTorchOn ? Colors.amberAccent : Colors.black54,
+                  onPressed: _toggleTorch,
+                  child: Icon(_isTorchOn ? Icons.flash_on : Icons.flash_off,
+                      color: _isTorchOn ? Colors.black : Colors.white),
+                ),
+              ],
             ),
           ),
           Positioned(
             top: 45,
-            left: 20,
+            left: 16,
             child: FloatingActionButton.extended(
               heroTag: "btn2",
               backgroundColor: Colors.black54,
@@ -1185,7 +1377,7 @@ class _ScannerTabState extends State<ScannerTab> {
                               alignment: Alignment.bottomCenter,
                               child: Padding(
                                   padding: const EdgeInsets.all(8),
-                                  child: Text("СТАВКИ / АКТИВНЫЕ ЛОТЫ",
+                                  child: Text("ЛОТЫ / ТЕКУЩАЯ СТАВКА",
                                       style: TextStyle(
                                           color: Colors.white38,
                                           fontSize: 10,
@@ -1202,7 +1394,7 @@ class _ScannerTabState extends State<ScannerTab> {
                               alignment: Alignment.bottomCenter,
                               child: Padding(
                                   padding: const EdgeInsets.all(8),
-                                  child: Text("МГН. ВЫКУП (CR)",
+                                  child: Text("МГН. ВЫКУП",
                                       style: TextStyle(
                                           color: Colors.greenAccent,
                                           fontSize: 11,
@@ -1230,6 +1422,14 @@ class _ScannerTabState extends State<ScannerTab> {
                       style:
                           const TextStyle(color: Colors.white60, fontSize: 11),
                       overflow: TextOverflow.ellipsis),
+                  if (_detectedBidPrice > 0 && _detectedPrice > 0) ...[
+                    const SizedBox(height: 4),
+                    Text(
+                        "Ставка: $_detectedBidPrice | Выкуп: $_detectedPrice | Медиана: $_sessionAveragePrice",
+                        style: const TextStyle(
+                            color: Colors.white54, fontSize: 10),
+                        overflow: TextOverflow.ellipsis),
+                  ],
                   const Divider(color: Colors.white24, height: 14),
                   Text(_statusBanner,
                       style: TextStyle(
