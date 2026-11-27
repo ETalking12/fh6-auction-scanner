@@ -126,17 +126,18 @@ Return a JSON object with this exact schema:
   "current_season": "{ctx["season_name"]}",
   "series_number": "Series {ctx["series_num"]}",
   "series_rewards": "<string with series rewards if present in snippets, otherwise empty string>",
-  "series_rewards_80pts": {{"name": "<car name if present, else ''>", "est_value": "цены нет"}},
-  "series_rewards_160pts": {{"name": "<car name if present, else ''>", "est_value": "цены нет"}},
-  "cars_20pts": [{{"name": "<car name for first/lower points tier>", "est_value": "цены нет"}}],
-  "cars_40pts": [{{"name": "<car name for second/higher points tier>", "est_value": "цены нет"}}],
+  "series_rewards_80pts": {{"name": "<first series reward car name if present, regardless of points threshold such as 60 or 80 pts, else ''>", "est_value": "цены нет"}},
+  "series_rewards_160pts": {{"name": "<second series reward car name if present, regardless of points threshold such as 120 or 160 pts, else ''>", "est_value": "цены нет"}},
+  "cars_20pts": [{{"name": "<car name for first/lower seasonal points tier, e.g. 15 or 20 pts>", "est_value": "цены нет"}}],
+  "cars_40pts": [{{"name": "<car name for second/higher seasonal points tier, e.g. 30 or 40 pts>", "est_value": "цены нет"}}],
   "trading_advice": "<short trading tip in Russian for {ctx["season_name"]} of Series {ctx["series_num"]}>"
 }}
 
 Rules:
 1. Output ONLY raw valid JSON. No markdown fences (```), no explanations.
 2. Do NOT invent or copy cars from unrelated weeks if not supported by the snippets.
-3. Keep "est_value" as "цены нет" unless an explicit credit value is stated in the snippets.
+3. Populate series_rewards_80pts.name and series_rewards_160pts.name with the two series reward cars whenever they appear in the snippets, even if the game uses 60/120 or other point thresholds.
+4. Keep "est_value" as "цены нет" unless an explicit credit value is stated in the snippets.
 """
 
     print("[ЭТАП 2] Обработка результатов поиска через DeepSeek...")
