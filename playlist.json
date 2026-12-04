@@ -1,27 +1,22 @@
 {
-  "current_season": "Spring",
-  "series_number": "Series 7",
-  "series_rewards": "2016 Honda S660 Alpha and 1970 Honda N600",
+  "current_season": "Summer",
+  "series_number": "Series 8",
+  "series_rewards": "1993 Mazda TRMNL Racing RX-7 and WTAC",
   "series_rewards_80pts": {
-    "name": "2016 Honda S660 Alpha",
+    "name": "1993 Mazda TRMNL Racing RX-7",
     "est_value": "цены нет"
   },
   "series_rewards_160pts": {
-    "name": "1970 Honda N600",
+    "name": "WTAC",
     "est_value": "цены нет"
   },
   "cars_20pts": [
     {
-      "name": "1966 Hillman Imp",
+      "name": "WTAC",
       "est_value": "цены нет"
     }
   ],
-  "cars_40pts": [
-    {
-      "name": "1974 Toyota Corolla SR5",
-      "est_value": "цены нет"
-    }
-  ],
-  "trading_advice": "В весеннем сезоне Series 7 сначала забирайте 1966 Hillman Imp на 15 PTS и 1974 Toyota Corolla SR5 на 30 PTS — это сезонные награды с ограниченным окном получения. Следите за аукционом в первые часы после открытия Spring: выставляйте ставки на Hillman Imp и Corolla SR5, пока предложений мало, а также проверяйте лоты 2016 Honda S660 Alpha и 1970 Honda N600 из серии — их выгодно снипать до окончания недели.",
-  "last_updated": "2026-11-27 10:59:44"
+  "cars_40pts": [],
+  "trading_advice": "В летнем сезоне Series 8 следите за 1993 Mazda TRMNL Racing RX-7 — это главный серийный приз за 60 очков, поэтому на аукционе он появится позже и может быть перекуплен. За 15 очков недели забирайте WTAC: берите его сразу после открытия сезона, пока предложений мало, и не переплачивайте на снaйпе — фиксируйте цену до 15 очков прогресса.",
+  "last_updated": "2026-12-04 08:40:37"
 }
