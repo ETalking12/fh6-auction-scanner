@@ -1,22 +1,22 @@
 {
-  "current_season": "Summer",
+  "current_season": "Autumn",
   "series_number": "Series 8",
-  "series_rewards": "1993 Mazda TRMNL Racing RX-7 and WTAC",
+  "series_rewards": "2024 Chevrolet Camaro ZL1 and 2016 Abarth 695 Biposto",
   "series_rewards_80pts": {
-    "name": "1993 Mazda TRMNL Racing RX-7",
+    "name": "2024 Chevrolet Camaro ZL1",
     "est_value": "цены нет"
   },
   "series_rewards_160pts": {
-    "name": "WTAC",
+    "name": "2016 Abarth 695 Biposto",
     "est_value": "цены нет"
   },
   "cars_20pts": [
     {
-      "name": "WTAC",
+      "name": "2011 Ford F-150 SVT Raptor",
       "est_value": "цены нет"
     }
   ],
   "cars_40pts": [],
-  "trading_advice": "В летнем сезоне Series 8 следите за 1993 Mazda TRMNL Racing RX-7 — это главный серийный приз за 60 очков, поэтому на аукционе он появится позже и может быть перекуплен. За 15 очков недели забирайте WTAC: берите его сразу после открытия сезона, пока предложений мало, и не переплачивайте на снaйпе — фиксируйте цену до 15 очков прогресса.",
-  "last_updated": "2026-12-04 08:40:37"
+  "trading_advice": "В осеннем сезоне Series 8 следите за наградой за 15 очков — 2011 Ford F-150 SVT Raptor: её получат многие, поэтому в первые дни цена на аукционе будет низкой, скупайте дешевле и перепродавайте позже. Camaro ZL1 и Abarth 695 Biposto требуют больше очков, их предложение ограничено — ловите их на аукционе сразу после открытия сезона, пока продавцы не подняли цены.",
+  "last_updated": "2026-12-11 07:15:38"
 }
