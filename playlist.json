@@ -1,22 +1,22 @@
 {
-  "current_season": "Autumn",
+  "current_season": "Winter",
   "series_number": "Series 8",
-  "series_rewards": "2024 Chevrolet Camaro ZL1 and 2016 Abarth 695 Biposto",
+  "series_rewards": "",
   "series_rewards_80pts": {
-    "name": "2024 Chevrolet Camaro ZL1",
+    "name": "",
     "est_value": "цены нет"
   },
   "series_rewards_160pts": {
-    "name": "2016 Abarth 695 Biposto",
+    "name": "",
     "est_value": "цены нет"
   },
   "cars_20pts": [
     {
-      "name": "2011 Ford F-150 SVT Raptor",
+      "name": "2025 Toyota",
       "est_value": "цены нет"
     }
   ],
   "cars_40pts": [],
-  "trading_advice": "В осеннем сезоне Series 8 следите за наградой за 15 очков — 2011 Ford F-150 SVT Raptor: её получат многие, поэтому в первые дни цена на аукционе будет низкой, скупайте дешевле и перепродавайте позже. Camaro ZL1 и Abarth 695 Biposto требуют больше очков, их предложение ограничено — ловите их на аукционе сразу после открытия сезона, пока продавцы не подняли цены.",
-  "last_updated": "2026-12-11 07:15:38"
+  "trading_advice": "В Winter Series 8 (17–24 декабря 2026) за 15 PTS сезонной награды дают 2025 Toyota — следите за аукционом в первые дни зимы, пока предложений мало, и не переплачивайте: цена в сниппетах не указана.",
+  "last_updated": "2026-12-17 19:14:42"
 }
