@@ -1,5 +1,5 @@
 {
-  "current_season": "Winter",
+  "current_season": "Spring",
   "series_number": "Series 8",
   "series_rewards": "",
   "series_rewards_80pts": {
@@ -10,13 +10,8 @@
     "name": "",
     "est_value": "цены нет"
   },
-  "cars_20pts": [
-    {
-      "name": "2025 Toyota",
-      "est_value": "цены нет"
-    }
-  ],
+  "cars_20pts": [],
   "cars_40pts": [],
-  "trading_advice": "В Winter Series 8 (17–24 декабря 2026) за 15 PTS сезонной награды дают 2025 Toyota — следите за аукционом в первые дни зимы, пока предложений мало, и не переплачивайте: цена в сниппетах не указана.",
-  "last_updated": "2026-12-17 19:14:42"
+  "trading_advice": "В сниппетах нет данных о наградах Spring Series 8, поэтому конкретные машины для снайпинга не определены. Следите за официальным плейлистом и не путайте с Winter/Autumn Series 8.",
+  "last_updated": "2026-12-24 20:11:54"
 }
